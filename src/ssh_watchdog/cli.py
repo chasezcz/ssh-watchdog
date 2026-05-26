@@ -179,14 +179,15 @@ def cmd_daemon(args):
 
 
 def cmd_setup(args):
-    """Interactive setup (stub -- replaced by installer.py in Task 13)."""
-    print("TODO: setup ...")
-    print("Please use the templates under system/ for manual installation.")
+    """Interactive setup."""
+    from ssh_watchdog.installer import setup
+    setup()
 
 
 def cmd_uninstall(args):
-    """Uninstall (stub -- replaced by installer.py in Task 13)."""
-    print("TODO: uninstall ...")
+    """Uninstall ssh-watchdog."""
+    from ssh_watchdog.installer import uninstall
+    uninstall()
 
 
 def main():
@@ -212,8 +213,8 @@ def main():
     cmd_p.set_defaults(func=cmd_hook)
 
     # setup / uninstall
-    sub.add_parser("setup", help="Interactive setup (stub)").set_defaults(func=cmd_setup)
-    sub.add_parser("uninstall", help="Uninstall (stub)").set_defaults(func=cmd_uninstall)
+    sub.add_parser("setup", help="Interactive setup (requires sudo)").set_defaults(func=cmd_setup)
+    sub.add_parser("uninstall", help="Uninstall ssh-watchdog (requires sudo)").set_defaults(func=cmd_uninstall)
 
     # ban / unban / bans
     ban_p = sub.add_parser("ban", help="Ban an IP address")
