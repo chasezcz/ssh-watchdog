@@ -7,10 +7,14 @@ version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
     "python-telegram-bot>=21",
+    "aiosqlite>=0.20",
 ]
 
 [project.scripts]
 ssh-watchdog = "ssh_watchdog.cli:main"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
 
 [dependency-groups]
 dev = [
