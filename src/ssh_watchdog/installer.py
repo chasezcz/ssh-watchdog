@@ -73,29 +73,31 @@ def _remove_marker_block(filepath: str) -> None:
 
 
 def setup() -> None:
-    """Interactive setup for ssh-watchdog. Requires root privileges."""
+    """交互式安装 ssh-watchdog。需要 root 权限。"""
     if os.geteuid() != 0:
-        print("Installation requires root privileges. Please run with sudo.")
+        print("安装需要 root 权限，请用 sudo 运行。")
         sys.exit(1)
 
-    # 1. Collect configuration
+    # 1. 收集配置
     from ssh_watchdog.config import Config
     try:
         cfg = Config.from_env()
-        print(f"Read bot token from environment: {cfg.bot_token[:10]}...")
+        print(f"从环境变量读取到 bot token: {cfg.bot_token[:10]}...")
     except ValueError:
-        token = input("Enter Telegram bot token: ").strip()
-        chat_ids_str = input("Enter allowed chat IDs (comma-separated): ").strip()
+        token = input("请输入 Telegram bot token: ").strip()
+        chat_ids_str = input("请输入允许的 chat_id（逗号分隔）: ").strip()
         chat_ids = [int(x.strip()) for x in chat_ids_str.split(",") if x.strip()]
         cfg = Config(bot_token=token, allowed_chat_ids=chat_ids)
 
-    # 2. Deploy project files
+    # 2. 部署项目文件（排除 .venv 和测试，目标目录 uv sync 会重建 venv）
     app_dir = Path(INSTALL_PATHS["app_dir"])
     if app_dir.exists():
         shutil.rmtree(app_dir)
     shutil.copytree(
         PROJECT_ROOT, app_dir,
-        ignore=shutil.ignore_patterns(".git", "__pycache__", "*.pyc", ".env", "tests"),
+        ignore=shutil.ignore_patterns(
+            ".git", ".venv", "__pycache__", "*.pyc", ".env", "tests", ".pytest_cache", ".ruff_cache",
+        ),
     )
     subprocess.run(["uv", "sync", "--frozen"], cwd=app_dir, check=True)
 
@@ -143,13 +145,13 @@ def setup() -> None:
     subprocess.run(["launchctl", "bootstrap", "system", INSTALL_PATHS["plist"]], check=False)
     subprocess.run(["launchctl", "kickstart", "-k", "system/com.openssh.sshd"], check=False)
 
-    print("Installation complete! Use ssh-watchdog status to check status.")
+    print("安装完成！用 ssh-watchdog status 检查状态。")
 
 
 def uninstall() -> None:
-    """Uninstall ssh-watchdog."""
+    """卸载 ssh-watchdog。"""
     if os.geteuid() != 0:
-        print("Uninstallation requires root privileges. Please run with sudo.")
+        print("卸载需要 root 权限，请用 sudo 运行。")
         sys.exit(1)
 
     # Stop daemon
@@ -170,12 +172,12 @@ def uninstall() -> None:
     # Reload sshd
     subprocess.run(["launchctl", "kickstart", "-k", "system/com.openssh.sshd"], check=False)
 
-    # Remove directories
+    # 删目录
     for key in ["app_dir", "config_dir", "data_dir"]:
         p = Path(INSTALL_PATHS[key])
         if p.exists():
-            keep = input(f"Delete {p}? [y/N] ").strip().lower()
+            keep = input(f"删除 {p}？[y/N] ").strip().lower()
             if keep == "y":
                 shutil.rmtree(p)
 
-    print("Uninstall complete.")
+    print("卸载完成。")
