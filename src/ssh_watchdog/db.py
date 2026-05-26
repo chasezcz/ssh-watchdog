@@ -113,6 +113,16 @@ class SessionRepo:
         )
         return [dict(r) for r in await cursor.fetchall()]
 
+    async def find_by_sshd_pid(self, sshd_pid: int) -> dict | None:
+        cursor = await self.db.execute(
+            """SELECT * FROM sessions
+               WHERE sshd_pid = ? AND closed_at IS NULL
+               ORDER BY opened_at DESC LIMIT 1""",
+            (sshd_pid,),
+        )
+        row = await cursor.fetchone()
+        return dict(row) if row else None
+
     async def find_by_ssh_conn(self, src_ip: str, src_port: int) -> dict | None:
         cursor = await self.db.execute(
             """SELECT * FROM sessions

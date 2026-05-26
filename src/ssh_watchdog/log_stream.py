@@ -30,8 +30,14 @@ _RE_OPENED = re.compile(
 _RE_TRANSFERRED = re.compile(
     r"Transferred:\s+sent\s+(\d+),\s+received\s+(\d+)\s+bytes"
 )
+# Only match session-level disconnect (child sshd): "Disconnected from user X IP port N"
+# "Disconnected from IP port N" (without "user") is parent sshd exiting — ignore it
 _RE_DISCONNECTED = re.compile(
-    r"(?:Disconnected from|Connection closed by)\s+(\S+)\s+port\s+(\d+)"
+    r"Disconnected from user \S+ (\S+)\s+port\s+(\d+)"
+)
+# "session closed for user X" — alternative disconnect signal
+_RE_SESSION_CLOSED = re.compile(
+    r"session closed for user\s+(\S+)"
 )
 
 
@@ -66,7 +72,7 @@ def parse_log_line(entry: dict) -> LogEvent | None:
             sshd_pid=pid,
         )
 
-    # Disconnected / Connection closed
+    # Disconnected (session-level, not preauth)
     m = _RE_DISCONNECTED.search(msg)
     if m:
         return LogEvent(
@@ -74,6 +80,11 @@ def parse_log_line(entry: dict) -> LogEvent | None:
             src_ip=m.group(1),
             src_port=int(m.group(2)),
         )
+
+    # Session closed for user
+    m = _RE_SESSION_CLOSED.search(msg)
+    if m:
+        return LogEvent(kind="session_closed", user=m.group(1), sshd_pid=pid)
 
     return None
 

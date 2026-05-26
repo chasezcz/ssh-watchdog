@@ -33,7 +33,7 @@ TELEGRAM_ALLOWED_CHAT_IDS=你的chat_id
 
 ```bash
 # 需要 sudo（会修改 /etc、/Library 等系统路径）
-sudo uv run ssh-watchdog setup
+sudo uv run ssh-watchdog install
 ```
 
 安装完成后，`ssh-watchdog` 命令全局可用（已创建 `/usr/local/bin/ssh-watchdog` 符号链接），无需 `uv run`。

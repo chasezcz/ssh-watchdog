@@ -167,7 +167,7 @@ def cmd_hook(args):
     """hook subcommand: fire-and-forget, no response expected."""
     from ssh_watchdog.hooks import hook_sshrc, hook_cmd
     if args.hook_type == "sshrc":
-        hook_sshrc(ppid=args.ppid, user=args.user, connection=args.connection, tty=args.tty)
+        hook_sshrc(user=args.user, connection=args.connection, tty=args.tty)
     elif args.hook_type == "cmd":
         hook_cmd(connection=args.connection, pid=args.pid, cmd=args.cmd)
 
@@ -178,10 +178,10 @@ def cmd_daemon(args):
     daemon_main()
 
 
-def cmd_setup(args):
-    """Interactive setup."""
-    from ssh_watchdog.installer import setup
-    setup()
+def cmd_install(args):
+    """Interactive install."""
+    from ssh_watchdog.installer import install
+    install(source_dir=args.source_dir)
 
 
 def cmd_uninstall(args):
@@ -201,7 +201,9 @@ def main():
     hook_p = sub.add_parser("hook", help="Shell hook (called by sshrc/zshrc)")
     hook_sub = hook_p.add_subparsers(dest="hook_type")
     sshrc_p = hook_sub.add_parser("sshrc")
-    sshrc_p.add_argument("--ppid", type=int, required=True)
+    # --ppid kept for backward compat with stale /etc/ssh/sshrc but ignored;
+    # hook_sshrc now resolves the sshd-session PID from --tty itself.
+    sshrc_p.add_argument("--ppid", type=int, required=False)
     sshrc_p.add_argument("--user", required=True)
     sshrc_p.add_argument("--connection", required=True)
     sshrc_p.add_argument("--tty", required=True)
@@ -212,9 +214,11 @@ def main():
     cmd_p.add_argument("--cmd", required=True)
     cmd_p.set_defaults(func=cmd_hook)
 
-    # setup / uninstall
-    sub.add_parser("setup", help="Interactive setup (requires sudo)").set_defaults(func=cmd_setup)
-    sub.add_parser("uninstall", help="Uninstall ssh-watchdog (requires sudo)").set_defaults(func=cmd_uninstall)
+    # install / uninstall
+    install_parser = sub.add_parser("install", help="安装 ssh-watchdog（需要 sudo）")
+    install_parser.add_argument("--source-dir", default=None, help="源码目录（默认当前目录）")
+    install_parser.set_defaults(func=cmd_install)
+    sub.add_parser("uninstall", help="卸载 ssh-watchdog（需要 sudo）").set_defaults(func=cmd_uninstall)
 
     # ban / unban / bans
     ban_p = sub.add_parser("ban", help="Ban an IP address")

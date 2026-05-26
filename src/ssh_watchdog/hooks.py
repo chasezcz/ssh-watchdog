@@ -9,12 +9,14 @@ from __future__ import annotations
 import json
 import os
 import socket
+import subprocess
 import time
 from datetime import datetime, timezone
 
 
 SOCKET_PATH = "/var/run/ssh-watchdog.sock"
 SEND_TIMEOUT = 2.0  # seconds
+PS_TIMEOUT = 2.0  # seconds
 
 
 def _now() -> str:
@@ -39,30 +41,70 @@ def send_frame_to_daemon(kind: str, **kwargs) -> None:
         pass  # daemon not running -- never break the shell
 
 
-def hook_sshrc(ppid: int, user: str, connection: str, tty: str) -> None:
-    """sshrc hook: send ``session.open``, then wait for the parent sshd to exit
-    and send ``session.close``.
+def find_sshd_pid(tty: str) -> int:
+    """Locate the sshd-session process bound to ``tty``.
 
-    This function is intended to be backgrounded (``&``) from ``/etc/ssh/sshrc``
-    so it does not block the user's login.
+    sshd's ``do_rc_files`` runs sshrc via ``popen("$shell -c '/bin/sh sshrc'")``,
+    so ``$PPID`` inside sshrc points at a transient ``sh -c`` / ``zsh -c``
+    that dies the moment sshrc.sh exits — using it as a polling target makes
+    the hook falsely report ``session.close`` ~2 seconds after every login.
+    Instead, scan ``ps`` for the user-context sshd-session whose argv mentions
+    this tty: that process lives for the whole session and dies on logout.
+    Returns 0 if no candidate is found (caller should then skip polling).
     """
+    if not tty:
+        return 0
+    tty_short = tty.replace("/dev/", "")
+    try:
+        out = subprocess.check_output(
+            ["ps", "-axo", "pid,ucomm,args"],
+            text=True,
+            timeout=PS_TIMEOUT,
+        )
+    except Exception:
+        return 0
+    for line in out.splitlines():
+        if "ssh-watchdog" in line:
+            continue
+        if "sshd" not in line:
+            continue
+        if tty_short and tty_short not in line:
+            continue
+        parts = line.strip().split(None, 2)
+        if parts and parts[0].isdigit():
+            return int(parts[0])
+    return 0
+
+
+def hook_sshrc(user: str, connection: str, tty: str) -> None:
+    """sshrc hook: send ``session.open``, then poll the sshd-session process
+    bound to ``tty`` and send ``session.close`` once it disappears.
+
+    Runs backgrounded from ``/etc/ssh/sshrc`` so it never blocks login.
+    """
+    sshd_pid = find_sshd_pid(tty)
     send_frame_to_daemon(
         "session.open",
         user=user,
         ssh_conn=connection,
         tty=tty,
-        sshd_pid=ppid,
+        sshd_pid=sshd_pid,
     )
-    # Poll until the parent sshd process exits, then notify close.
+    if sshd_pid <= 0:
+        # No reliable polling target — daemon's log_stream subscription will
+        # observe the eventual "Disconnected from user" line and close the
+        # session itself. Bailing out here is far safer than polling a PID
+        # that might already be dead or reused.
+        return
     while True:
         time.sleep(2)
         try:
-            os.kill(ppid, 0)
+            os.kill(sshd_pid, 0)
         except OSError:
             send_frame_to_daemon(
                 "session.close",
                 ssh_conn=connection,
-                sshd_pid=ppid,
+                sshd_pid=sshd_pid,
             )
             break
 

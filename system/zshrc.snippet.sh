@@ -1,4 +1,3 @@
-# >>> ssh-watchdog
 if [[ -n $SSH_CONNECTION && -S /var/run/ssh-watchdog.sock ]]; then
   __ssh_watchdog_preexec() {
     /opt/ssh-watchdog/.venv/bin/ssh-watchdog hook cmd \
@@ -7,4 +6,3 @@ if [[ -n $SSH_CONNECTION && -S /var/run/ssh-watchdog.sock ]]; then
   }
   preexec_functions+=(__ssh_watchdog_preexec)
 fi
-# <<< ssh-watchdog

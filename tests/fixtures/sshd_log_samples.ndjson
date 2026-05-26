@@ -2,6 +2,8 @@
 {"eventMessage":"Accepted password for root from 5.6.7.8 port 99999 ssh2","processID":12346,"eventType":"logEvent","timestamp":"2026-05-26 14:31:00.456+0800"}
 {"eventMessage":"session opened for user chase by chase(uid=501)","processID":12345,"eventType":"logEvent","timestamp":"2026-05-26 14:30:11.200+0800"}
 {"eventMessage":"Transferred: sent 2048, received 1024 bytes","processID":12345,"eventType":"logEvent","timestamp":"2026-05-26 14:35:22.000+0800"}
-{"eventMessage":"Disconnected from 1.2.3.4 port 54231","processID":12345,"eventType":"logEvent","timestamp":"2026-05-26 14:35:22.100+0800"}
+{"eventMessage":"Disconnected from user chase 1.2.3.4 port 54231","processID":12345,"eventType":"logEvent","timestamp":"2026-05-26 14:35:22.100+0800"}
+{"eventMessage":"Disconnected from user chase 1.2.3.4 port 54231","processID":12345,"eventType":"logEvent","timestamp":"2026-05-26 14:35:22.150+0800"}
+{"eventMessage":"session closed for user chase","processID":12345,"eventType":"logEvent","timestamp":"2026-05-26 14:35:22.200+0800"}
 {"eventMessage":"Connection closed by 5.6.7.8 port 99999","processID":12346,"eventType":"logEvent","timestamp":"2026-05-26 14:36:00.000+0800"}
 {"eventMessage":"some random sshd internal message that we should ignore","processID":0,"eventType":"logEvent","timestamp":"2026-05-26 14:30:00.000+0800"}

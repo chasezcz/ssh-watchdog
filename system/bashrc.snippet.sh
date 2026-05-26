@@ -1,4 +1,3 @@
-# >>> ssh-watchdog
 if [ -n "$SSH_CONNECTION" ] && [ -S /var/run/ssh-watchdog.sock ]; then
   __ssh_watchdog_preexec() {
     [ -n "$COMP_LINE" ] && return
@@ -9,4 +8,3 @@ if [ -n "$SSH_CONNECTION" ] && [ -S /var/run/ssh-watchdog.sock ]; then
   }
   trap '__ssh_watchdog_preexec' DEBUG
 fi
-# <<< ssh-watchdog

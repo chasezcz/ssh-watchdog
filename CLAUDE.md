@@ -9,7 +9,7 @@ uv sync                                    # 同步依赖
 uv run pytest -v                           # 跑全部测试（49 个，~0.2s）
 uv run ssh-watchdog --help                 # 查看 CLI 帮助
 uv run ssh-watchdog status                 # 查看守护进程状态
-sudo uv run ssh-watchdog setup             # 安装到系统（需要 sudo）
+sudo uv run ssh-watchdog install           # 安装到系统（需要 sudo）
 sudo uv run ssh-watchdog uninstall         # 卸载
 ```
 
@@ -47,7 +47,7 @@ shell hooks ─> Unix socket ─> daemon (root)
 | `src/ssh_watchdog/actions.py` | 系统动作（pfctl/kill/systemsetup） |
 | `src/ssh_watchdog/installer.py` | marker 方式安装/卸载 |
 | `system/` | sshrc/zshrc/bashrc/plist/pf 模板 |
-| `.env` | 本地 token（gitignore，setup 时拷到 `/etc/ssh-watchdog/config.toml`） |
+| `.env` | 本地 token（gitignore，install 时拷到 `/etc/ssh-watchdog/config.toml`） |
 
 ## 代码规范
 
@@ -86,5 +86,5 @@ uv run pytest tests/integration/ -v           # 集成测试
 - `pyproject.toml` 里依赖是 `python-telegram-bot>=21` 和 `aiosqlite>=0.20`
 - macOS 26 没有 `pam_exec.so`，所以用 sshrc + log stream 而非 PAM hook
 - `systemsetup -setremotelogin` 偶发要求 GUI 授权，已写 launchctl fallback
-- sshd `LogLevel VERBOSE` 用于捕获 `Transferred:` 行统计流量，setup 时自动开启
+- sshd `LogLevel VERBOSE` 用于捕获 `Transferred:` 行统计流量，install 时自动开启
 - 封禁写入 pf 表 `ssh-watchdog/ssh_bans`，daemon 启动时从 SQLite 自动恢复

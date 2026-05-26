@@ -1,4 +1,4 @@
-"""Setup and uninstall logic using marker-based file manipulation."""
+"""Install and uninstall logic using marker-based file manipulation."""
 from __future__ import annotations
 
 import os
@@ -7,8 +7,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
-SYSTEM_DIR = PROJECT_ROOT / "system"
+MARKER_START = "# >>> ssh-watchdog"
+MARKER_END = "# <<< ssh-watchdog"
 
 MARKER_START = "# >>> ssh-watchdog"
 MARKER_END = "# <<< ssh-watchdog"
@@ -73,10 +73,16 @@ def _remove_marker_block(filepath: str) -> None:
     path.write_text("\n".join(out_lines).rstrip() + "\n")
 
 
-def setup() -> None:
+def install(source_dir: str | None = None) -> None:
     """交互式安装 ssh-watchdog。需要 root 权限。"""
     if os.geteuid() != 0:
         print("安装需要 root 权限，请用 sudo 运行。")
+        sys.exit(1)
+
+    project_root = Path(source_dir) if source_dir else Path.cwd()
+    system_dir = project_root / "system"
+    if not (project_root / "pyproject.toml").exists():
+        print(f"错误：{project_root} 不是 ssh-watchdog 项目目录（缺少 pyproject.toml）")
         sys.exit(1)
 
     # 1. 收集配置
@@ -95,7 +101,7 @@ def setup() -> None:
     if app_dir.exists():
         shutil.rmtree(app_dir)
     shutil.copytree(
-        PROJECT_ROOT, app_dir,
+        project_root, app_dir,
         ignore=shutil.ignore_patterns(
             ".git", ".venv", "__pycache__", "*.pyc", ".env", "tests", ".pytest_cache", ".ruff_cache",
         ),
@@ -126,19 +132,19 @@ def setup() -> None:
         os.chmod(d, 0o700)
 
     # 5. 修改系统文件
-    sshrc_content = (SYSTEM_DIR / "sshrc.sh").read_text()
+    sshrc_content = (system_dir / "sshrc.sh").read_text()
     _append_with_marker(INSTALL_PATHS["sshrc"], sshrc_content)
 
-    zshrc_content = (SYSTEM_DIR / "zshrc.snippet.sh").read_text()
+    zshrc_content = (system_dir / "zshrc.snippet.sh").read_text()
     _append_with_marker(INSTALL_PATHS["zshrc"], zshrc_content)
 
-    bashrc_content = (SYSTEM_DIR / "bashrc.snippet.sh").read_text()
+    bashrc_content = (system_dir / "bashrc.snippet.sh").read_text()
     _append_with_marker(INSTALL_PATHS["bashrc"], bashrc_content)
 
     _append_with_marker(INSTALL_PATHS["sshd_config"], "LogLevel VERBOSE")
 
     # 6. pf 防火墙 anchor
-    pf_anchor_content = (SYSTEM_DIR / "ssh-watchdog.pf.anchor").read_text()
+    pf_anchor_content = (system_dir / "ssh-watchdog.pf.anchor").read_text()
     Path(INSTALL_PATHS["pf_anchor"]).parent.mkdir(parents=True, exist_ok=True)
     Path(INSTALL_PATHS["pf_anchor"]).write_text(pf_anchor_content)
 
@@ -148,10 +154,11 @@ def setup() -> None:
     subprocess.run(["pfctl", "-f", "/etc/pf.conf"], check=False)
 
     # 7. LaunchDaemon 描述文件
-    plist_content = (SYSTEM_DIR / "dev.chase.ssh-watchdog.plist").read_text()
+    plist_content = (system_dir / "dev.chase.ssh-watchdog.plist").read_text()
     Path(INSTALL_PATHS["plist"]).write_text(plist_content)
 
-    subprocess.run(["launchctl", "bootstrap", "system", INSTALL_PATHS["plist"]], check=False)
+    subprocess.run(["launchctl", "unload", INSTALL_PATHS["plist"]], check=False, capture_output=True)
+    subprocess.run(["launchctl", "load", INSTALL_PATHS["plist"]], check=False)
     subprocess.run(["launchctl", "kickstart", "-k", "system/com.openssh.sshd"], check=False)
 
     print("安装完成！用 ssh-watchdog status 检查状态。")
@@ -164,7 +171,8 @@ def uninstall() -> None:
         sys.exit(1)
 
     # 停止守护进程
-    subprocess.run(["launchctl", "bootout", "system/dev.chase.ssh-watchdog"], check=False)
+    plist = INSTALL_PATHS["plist"]
+    subprocess.run(["launchctl", "unload", plist], check=False, capture_output=True)
 
     # 移除全局 symlink
     symlink_path = Path(INSTALL_PATHS["symlink"])
@@ -190,8 +198,8 @@ def uninstall() -> None:
     for key in ["app_dir", "config_dir", "data_dir"]:
         p = Path(INSTALL_PATHS[key])
         if p.exists():
-            keep = input(f"删除 {p}？[y/N] ").strip().lower()
-            if keep == "y":
+            keep = input(f"删除 {p}？[Y/n] ").strip().lower()
+            if keep != "n":
                 shutil.rmtree(p)
 
     print("卸载完成。")

@@ -57,20 +57,43 @@ class TestParseTransferred:
 class TestParseDisconnected:
     def test_disconnected(self):
         lines = load_lines()
-        dc = next(l for l in lines if "Disconnected from" in l["eventMessage"])
+        dc = next(l for l in lines if l["eventMessage"] == "Disconnected from user chase 1.2.3.4 port 54231")
         ev = parse_log_line(dc)
         assert ev is not None
         assert ev.kind == "disconnected"
         assert ev.src_ip == "1.2.3.4"
         assert ev.src_port == 54231
 
-    def test_connection_closed(self):
+    def test_disconnected_without_user_ignored(self):
+        """Disconnected from IP port N (no 'user') is parent sshd — ignore."""
+        from ssh_watchdog.log_stream import parse_log_line
+        entry = {"eventMessage": "Disconnected from 1.2.3.4 port 54231", "processID": 12345}
+        ev = parse_log_line(entry)
+        assert ev is None
+
+    def test_disconnected_with_user(self):
+        lines = load_lines()
+        dc = next(l for l in lines if "Disconnected from user" in l["eventMessage"])
+        ev = parse_log_line(dc)
+        assert ev is not None
+        assert ev.kind == "disconnected"
+        assert ev.src_ip == "1.2.3.4"
+        assert ev.src_port == 54231
+
+    def test_session_closed(self):
+        lines = load_lines()
+        sc = next(l for l in lines if "session closed" in l["eventMessage"])
+        ev = parse_log_line(sc)
+        assert ev is not None
+        assert ev.kind == "session_closed"
+        assert ev.user == "chase"
+
+    def test_connection_closed_ignored(self):
+        """Connection closed by ... is parent sshd (preauth), not session end."""
         lines = load_lines()
         cc = next(l for l in lines if "Connection closed" in l["eventMessage"])
         ev = parse_log_line(cc)
-        assert ev is not None
-        assert ev.kind == "disconnected"
-        assert ev.src_ip == "5.6.7.8"
+        assert ev is None
 
 
 class TestParseUnknown:

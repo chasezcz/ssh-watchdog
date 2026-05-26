@@ -72,6 +72,7 @@ class TelegramBot:
             .build()
         )
         self._app.add_handler(CommandHandler("start", self._handle_start))
+        self._app.add_handler(CommandHandler("help", self._handle_help))
         self._app.add_handler(CommandHandler("sessions", self._handle_sessions))
         self._app.add_handler(CommandHandler("bans", self._handle_bans))
         self._app.add_handler(CommandHandler("unban", self._handle_unban))
@@ -82,7 +83,10 @@ class TelegramBot:
         self._app.add_handler(CallbackQueryHandler(self._handle_callback))
         await self._app.initialize()
         await self._app.start()
-        await self._app.updater.start_polling(allowed_updates=["message", "callback_query"])
+        await self._app.updater.start_polling(
+            allowed_updates=["message", "callback_query"],
+            timeout=30,
+        )
         self._batch_task = asyncio.create_task(self._flush_loop())
         logger.info("Telegram bot 已启动")
 
@@ -214,7 +218,27 @@ class TelegramBot:
     async def _handle_start(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         if not self._check_auth(update):
             return
-        await update.message.reply_text("SSH Watchdog 正在运行。使用 /status 查看状态。")
+        await update.message.reply_text("SSH Watchdog 正在运行。使用 /help 查看所有命令。")
+
+    async def _handle_help(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        if not self._check_auth(update):
+            return
+        text = (
+            "SSH Watchdog 命令：\n\n"
+            "/status — 查看当前状态（活跃会话数、封禁数）\n"
+            "/sessions — 列出当前 SSH 连接，可踢掉或封禁\n"
+            "/bans — 查看封禁列表，可解封\n"
+            "/unban <ip> — 解封指定 IP\n"
+            "/history — 最近 24 小时会话记录\n"
+            "/stop_ssh — 关闭 SSH 服务（所有连接断开）\n"
+            "/start_ssh — 重新开启 SSH 服务\n"
+            "/help — 显示此帮助\n\n"
+            "SSH 登录通知自带按钮：\n"
+            "🔇 静默 — 本次连接不再推送命令\n"
+            "⛔ 踢掉 — 立即断开\n"
+            "🚫 封禁+踢 — 断开并永久封禁 IP"
+        )
+        await update.message.reply_text(text)
 
     async def _handle_sessions(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         if not self._check_auth(update):

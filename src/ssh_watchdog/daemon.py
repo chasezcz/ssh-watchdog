@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import signal
+from pathlib import Path
 
 from ssh_watchdog.config import Config
 from ssh_watchdog.db import init_db, SessionRepo
@@ -13,10 +14,10 @@ logger = logging.getLogger(__name__)
 
 
 async def run_daemon(config: Config) -> None:
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
-    )
+    log_handler = logging.FileHandler(config.log_path)
+    log_handler.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(name)s: %(message)s"))
+    logging.root.addHandler(log_handler)
+    logging.root.setLevel(logging.INFO)
 
     db = await init_db(config.db_path)
 
@@ -45,20 +46,13 @@ async def run_daemon(config: Config) -> None:
 
     async def _on_log_event(ev):
         from ssh_watchdog.db import SessionRepo as SR
+        logger.info("log event: kind=%s user=%s src=%s:%s pid=%s", ev.kind, ev.user, ev.src_ip, ev.src_port, ev.sshd_pid)
         if ev.kind == "accepted":
-            # Only create a session if sshrc didn't already send session.open
             existing = await SR(db).find_by_ssh_conn(ev.src_ip, ev.src_port)
+            logger.info("accepted: existing=%s", existing is not None)
             if existing is None:
-                await router.handle({
-                    "kind": "session.open",
-                    "ts": "",
-                    "user": ev.user,
-                    "ssh_conn": f"{ev.src_ip} {ev.src_port} 0.0.0.0 22",
-                    "tty": "(non-interactive)",
-                    "sshd_pid": ev.sshd_pid,
-                })
+                pass  # sshrc hook handles session creation; don't create from log stream
         elif ev.kind == "transferred":
-            # Update byte counts (final value)
             active = await SR(db).get_active_sessions()
             for s in active:
                 if s["sshd_pid"] == ev.sshd_pid:
@@ -70,12 +64,23 @@ async def run_daemon(config: Config) -> None:
                     )
         elif ev.kind == "disconnected":
             existing = await SR(db).find_by_ssh_conn(ev.src_ip, ev.src_port)
+            logger.info("disconnected: src=%s:%s existing=%s", ev.src_ip, ev.src_port, existing is not None)
             if existing:
                 await router.handle({
                     "kind": "session.close",
                     "ts": "",
                     "ssh_conn": f"{ev.src_ip} {ev.src_port} 0.0.0.0 22",
                     "sshd_pid": existing["sshd_pid"],
+                })
+        elif ev.kind == "session_closed":
+            existing = await SR(db).find_by_sshd_pid(ev.sshd_pid)
+            logger.info("session_closed: pid=%s existing=%s", ev.sshd_pid, existing is not None)
+            if existing:
+                await router.handle({
+                    "kind": "session.close",
+                    "ts": "",
+                    "ssh_conn": f"{existing['src_ip']} {existing['src_port']} {existing['dst_ip']} {existing['dst_port']}",
+                    "sshd_pid": ev.sshd_pid,
                 })
 
     log_stream_task = await subscribe_log_stream(_on_log_event)
@@ -109,7 +114,7 @@ async def run_daemon(config: Config) -> None:
 def main() -> None:
     config_path = "/etc/ssh-watchdog/config.toml"
     try:
-        config = Config.from_file(config_path)
+        config = Config.from_file(Path(config_path))
     except FileNotFoundError:
         config = Config.from_env()
     asyncio.run(run_daemon(config))

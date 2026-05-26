@@ -44,10 +44,17 @@ class EventRouter:
         ssh_conn = frame.get("ssh_conn", "")
         parts = ssh_conn.split()
         if len(parts) != 4:
+            logger.warning("session.open: invalid ssh_conn: %s", ssh_conn)
             return
         src_ip, src_port_str, dst_ip, dst_port_str = parts
         src_port = int(src_port_str)
         dst_port = int(dst_port_str)
+
+        existing = await self.sessions.find_by_ssh_conn(src_ip, src_port)
+        if existing is not None:
+            logger.info("session.open: dedup skip for %s:%s", src_ip, src_port)
+            return
+        logger.info("session.open: creating session for %s@%s:%s", frame.get("user"), src_ip, src_port)
 
         session_id = await self.sessions.open_session(
             user=frame.get("user", "unknown"),
@@ -79,7 +86,9 @@ class EventRouter:
 
         session = await self.sessions.find_by_ssh_conn(src_ip, src_port)
         if session is None:
+            logger.info("session.close: no active session for %s:%s", src_ip, src_port)
             return
+        logger.info("session.close: closing session #%s for %s:%s", session["id"], src_ip, src_port)
         await self.sessions.close_session(session["id"], reason="logout")
 
         if self.telegram:

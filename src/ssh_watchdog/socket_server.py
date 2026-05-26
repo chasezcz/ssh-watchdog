@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import grp
 import json
 import logging
 import os
@@ -24,6 +25,12 @@ async def create_unix_server(
         path=socket_path,
     )
     os.chmod(socket_path, mode)
+    if os.geteuid() == 0:
+        try:
+            staff_gid = grp.getgrnam("staff").gr_gid
+            os.chown(socket_path, 0, staff_gid)
+        except KeyError:
+            logger.warning("staff 组不存在，跳过 chown")
     logger.info("Unix socket 监听在 %s (mode=%o)", socket_path, mode)
     return server
 
