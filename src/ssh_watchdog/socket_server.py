@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import os
 from typing import Awaitable, Callable, Optional
 
-from ssh_watchdog.ipc import DecodeError, decode_frame, encode_frame
+from ssh_watchdog.ipc import DecodeError, decode_frame
 
 logger = logging.getLogger(__name__)
 
@@ -45,7 +46,7 @@ async def _handle_client(reader, writer, handler):
                 response = {"ok": False, "error": "内部错误"}
 
             if response is not None:
-                writer.write(encode_frame(**response))
+                writer.write((json.dumps(response, ensure_ascii=False) + "\n").encode("utf-8"))
                 await writer.drain()
     except asyncio.TimeoutError:
         pass
