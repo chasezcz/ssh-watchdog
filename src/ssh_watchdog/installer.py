@@ -26,6 +26,7 @@ INSTALL_PATHS = {
     "data_dir": "/var/lib/ssh-watchdog",
     "log_dir": "/var/log/ssh-watchdog",
     "config_file": "/etc/ssh-watchdog/config.toml",
+    "symlink": "/usr/local/bin/ssh-watchdog",
 }
 
 
@@ -101,7 +102,15 @@ def setup() -> None:
     )
     subprocess.run(["uv", "sync", "--frozen"], cwd=app_dir, check=True)
 
-    # 3. Write config
+    # 2b. 创建全局 symlink，让 ssh-watchdog 在 PATH 中可用
+    symlink_path = Path(INSTALL_PATHS["symlink"])
+    symlink_target = app_dir / ".venv" / "bin" / "ssh-watchdog"
+    symlink_path.parent.mkdir(parents=True, exist_ok=True)
+    if symlink_path.is_symlink() or symlink_path.exists():
+        symlink_path.unlink()
+    symlink_path.symlink_to(symlink_target)
+
+    # 3. 写配置文件
     config_dir = Path(INSTALL_PATHS["config_dir"])
     config_dir.mkdir(parents=True, exist_ok=True)
     config_path = Path(INSTALL_PATHS["config_file"])
@@ -111,12 +120,12 @@ def setup() -> None:
     )
     config_path.chmod(0o600)
 
-    # 4. Create runtime directories
+    # 4. 创建运行时目录
     for d in [INSTALL_PATHS["data_dir"], INSTALL_PATHS["log_dir"]]:
         Path(d).mkdir(parents=True, exist_ok=True)
         os.chmod(d, 0o700)
 
-    # 5. Write system files
+    # 5. 修改系统文件
     sshrc_content = (SYSTEM_DIR / "sshrc.sh").read_text()
     _append_with_marker(INSTALL_PATHS["sshrc"], sshrc_content)
 
@@ -128,7 +137,7 @@ def setup() -> None:
 
     _append_with_marker(INSTALL_PATHS["sshd_config"], "LogLevel VERBOSE")
 
-    # 6. pf anchor
+    # 6. pf 防火墙 anchor
     pf_anchor_content = (SYSTEM_DIR / "ssh-watchdog.pf.anchor").read_text()
     Path(INSTALL_PATHS["pf_anchor"]).parent.mkdir(parents=True, exist_ok=True)
     Path(INSTALL_PATHS["pf_anchor"]).write_text(pf_anchor_content)
@@ -138,7 +147,7 @@ def setup() -> None:
 
     subprocess.run(["pfctl", "-f", "/etc/pf.conf"], check=False)
 
-    # 7. LaunchDaemon
+    # 7. LaunchDaemon 描述文件
     plist_content = (SYSTEM_DIR / "dev.chase.ssh-watchdog.plist").read_text()
     Path(INSTALL_PATHS["plist"]).write_text(plist_content)
 
@@ -154,14 +163,19 @@ def uninstall() -> None:
         print("卸载需要 root 权限，请用 sudo 运行。")
         sys.exit(1)
 
-    # Stop daemon
+    # 停止守护进程
     subprocess.run(["launchctl", "bootout", "system/dev.chase.ssh-watchdog"], check=False)
 
-    # Remove marker blocks
+    # 移除全局 symlink
+    symlink_path = Path(INSTALL_PATHS["symlink"])
+    if symlink_path.is_symlink() or symlink_path.exists():
+        symlink_path.unlink()
+
+    # 移除 marker 块
     for key in ["sshrc", "zshrc", "bashrc", "sshd_config", "pf_conf"]:
         _remove_marker_block(INSTALL_PATHS[key])
 
-    # Remove files
+    # 移除系统文件
     for key in ["plist", "pf_anchor"]:
         p = Path(INSTALL_PATHS[key])
         if p.exists():
@@ -169,7 +183,7 @@ def uninstall() -> None:
 
     subprocess.run(["pfctl", "-f", "/etc/pf.conf"], check=False)
 
-    # Reload sshd
+    # 重载 sshd
     subprocess.run(["launchctl", "kickstart", "-k", "system/com.openssh.sshd"], check=False)
 
     # 删目录

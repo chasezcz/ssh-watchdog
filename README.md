@@ -36,6 +36,8 @@ TELEGRAM_ALLOWED_CHAT_IDS=你的chat_id
 sudo uv run ssh-watchdog setup
 ```
 
+安装完成后，`ssh-watchdog` 命令全局可用（已创建 `/usr/local/bin/ssh-watchdog` 符号链接），无需 `uv run`。
+
 安装过程会：
 1. 从 `.env` 读取 bot token，或提示手动输入
 2. 部署到 `/opt/ssh-watchdog/`
@@ -50,7 +52,7 @@ sudo uv run ssh-watchdog setup
 sudo uv run ssh-watchdog uninstall
 ```
 
-按 marker 移除所有系统文件改动，恢复原样。
+移除 symlink、marker 块、LaunchDaemon，恢复原样。
 
 ---
 
