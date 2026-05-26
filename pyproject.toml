@@ -1,0 +1,21 @@
+[tool.uv]
+package = true
+
+[project]
+name = "ssh-watchdog"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "python-telegram-bot>=21",
+]
+
+[project.scripts]
+ssh-watchdog = "ssh_watchdog.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "pytest-asyncio",
+    "ruff",
+    "mypy",
+]
