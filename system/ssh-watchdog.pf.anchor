@@ -1,0 +1,2 @@
+table <ssh_bans> persist
+block in quick proto tcp from <ssh_bans> to any port 22
